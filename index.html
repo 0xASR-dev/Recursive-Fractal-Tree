@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recursive Fractal Tree</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020617; /* Fallback */
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Custom range slider styling */
+        input[type=range]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(16,185,129,0.5);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased">
+
+    <!-- Canvas Container -->
+    <canvas id="treeCanvas"></canvas>
+    
+    <!-- Floating Glassmorphism UI -->
+    <div class="fixed top-4 left-4 sm:top-6 sm:left-6 bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 rounded-2xl border border-white/10 shadow-2xl w-72 max-w-[calc(100vw-2rem)] z-10">
+        <div class="flex items-center gap-3 mb-6">
+            <svg class="w-6 h-6 text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <h1 class="text-xl font-bold tracking-wide text-white">Fractal Canvas</h1>
+        </div>
+        
+        <button id="btn-grow" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all duration-300 py-3 rounded-xl font-bold mb-6 shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.5)] active:scale-95">
+            Plant New Tree
+        </button>
+        
+        <div class="space-y-5">
+            <div>
+                <div class="flex justify-between text-sm mb-2 text-slate-300 font-medium">
+                    <label>Wind Velocity</label>
+                    <span id="val-wind" class="text-emerald-400">Medium</span>
+                </div>
+                <input type="range" id="slider-wind" min="0" max="100" value="40" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+            </div>
+            
+            <div>
+                <div class="flex justify-between text-sm mb-2 text-slate-300 font-medium">
+                    <label>Complexity (Depth)</label>
+                    <span id="val-depth" class="text-emerald-400">11</span>
+                </div>
+                <input type="range" id="slider-depth" min="7" max="13" value="11" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Easing function for natural, organic growth
+        function easeOutQuad(x) {
+            return 1 - (1 - x) * (1 - x);
+        }
+
+        class FractalTree {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.root = null;
+                
+                // Simulation parameters
+                this.maxDepth = 11;
+                this.windStrength = 0.8; // 40/50 base
+                this.time = 0;
+                
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                
+                // Handle high-DPI displays
+                const dpr = window.devicePixelRatio || 1;
+                this.canvas.width = this.width * dpr;
+                this.canvas.height = this.height * dpr;
+                this.ctx.scale(dpr, dpr);
+                
+                // Base length relative to screen size (responsive)
+                this.baseLength = Math.min(this.width, this.height) * 0.22;
+            }
+
+            plant() {
+                // Generate the recursive tree data structure in memory
+                this.root = this.buildTree(this.maxDepth, 1.0, 0);
+            }
+
+            buildTree(depth, lengthFactor, relativeAngle) {
+                // A node representing a branch
+                let branch = {
+                    depth: depth,
+                    lengthFactor: lengthFactor,
+                    relativeAngle: relativeAngle,
+                    progress: 0, // 0 to 1, drives the growth animation
+                    swayPhase: Math.random() * Math.PI * 2, // Random phase offset for natural wind variance
+                    leafHue: 330 + Math.random() * 40, // Color variance for cherry blossoms (pink/red range)
+                    children: []
+                };
+
+                // Recursive generation
+                if (depth > 1) {
+                    // Occasionally spawn 3 branches for a fuller, bushier tree
+                    let numBranches = Math.random() < 0.15 ? 3 : 2;
+                    let angleSpread = 0.35 + Math.random() * 0.25; // 20-35 degree spread
+                    
+                    if (numBranches === 2) {
+                        branch.children.push(this.buildTree(depth - 1, lengthFactor * (0.7 + Math.random() * 0.15), -angleSpread + (Math.random()-0.5)*0.2));
+                        branch.children.push(this.buildTree(depth - 1, lengthFactor * (0.7 + Math.random() * 0.15), angleSpread + (Math.random()-0.5)*0.2));
+                    } else {
+                        branch.children.push(this.buildTree(depth - 1, lengthFactor * (0.7 + Math.random() * 0.1), -angleSpread + (Math.random()-0.5)*0.2));
+                        branch.children.push(this.buildTree(depth - 1, lengthFactor * (0.5 + Math.random() * 0.2), (Math.random()-0.5)*0.15));
+                        branch.children.push(this.buildTree(depth - 1, lengthFactor * (0.7 + Math.random() * 0.1), angleSpread + (Math.random()-0.5)*0.2));
+                    }
+                }
+                return branch;
+            }
+
+            getBranchColor(depth) {
+                // Interpolate colors from dark trunk to muted green branches based on depth
+                const ratio = 1 - (depth / this.maxDepth); // 0 at root, 1 at tips
+                const hue = 30 + 90 * ratio; // 30 (brown) to 120 (green)
+                const sat = 40 + 20 * ratio; // 40% to 60%
+                const lit = 20 + 25 * ratio; // 20% to 45%
+                return `hsl(${hue}, ${sat}%, ${lit}%)`;
+            }
+
+            drawBranch(branch, startX, startY, parentAngle) {
+                // Don't draw if the branch hasn't started growing yet
+                if (branch.progress === 0) return;
+
+                // --- Physics & Wind Simulation ---
+                const globalTime = this.time * 0.001;
+                
+                // Depth factor: trunk barely moves, leaves move heavily
+                // Power of 1.5 curves the flexibility naturally
+                const depthFactor = Math.pow((this.maxDepth - branch.depth + 1) / this.maxDepth, 1.5); 
+                
+                // Wind is composed of a unified slow wave and a local fast turbulent wave
+                const globalWind = Math.sin(globalTime + branch.swayPhase * 0.1) * 0.05 * depthFactor * this.windStrength;
+                const localWind = Math.cos(globalTime * 2.3 + branch.swayPhase) * 0.02 * depthFactor * this.windStrength;
+
+                // Absolute angle accumulates from the parent, creating realistic cascading movement
+                const actualAngle = parentAngle + branch.relativeAngle + globalWind + localWind;
+
+                // --- Geometry Calculation ---
+                const targetLength = branch.lengthFactor * this.baseLength;
+                const currentLength = targetLength * easeOutQuad(branch.progress);
+                const endX = startX + Math.cos(actualAngle) * currentLength;
+                const endY = startY + Math.sin(actualAngle) * currentLength;
+
+                // --- Rendering Branch ---
+                this.ctx.beginPath();
+                this.ctx.moveTo(startX, startY);
+                this.ctx.lineTo(endX, endY);
+                
+                // Thickness scales with depth and progress (starts thin, grows thicker)
+                const targetLineWidth = Math.max(0.6, (branch.depth / this.maxDepth) * this.baseLength * 0.07);
+                this.ctx.lineWidth = targetLineWidth * branch.progress;
+                this.ctx.strokeStyle = this.getBranchColor(branch.depth);
+                this.ctx.lineCap = 'round';
+                this.ctx.stroke();
+
+                // --- Rendering Leaves/Blossoms ---
+                if (branch.depth === 1 && branch.progress > 0.2) {
+                    // Leaves pop in after branch has grown a bit
+                    const leafProgress = (branch.progress - 0.2) / 0.8; 
+                    const easedLeaf = easeOutQuad(leafProgress);
+                    
+                    this.ctx.beginPath();
+                    this.ctx.arc(endX, endY, 4 * easedLeaf, 0, Math.PI * 2);
+                    this.ctx.fillStyle = `hsla(${branch.leafHue}, 100%, 75%, ${0.9 * easedLeaf})`;
+                    
+                    // Subtle glowing effect for cherry blossoms
+                    this.ctx.shadowBlur = 12 * easedLeaf;
+                    this.ctx.shadowColor = `hsla(${branch.leafHue}, 100%, 65%, 1)`;
+                    this.ctx.fill();
+                    
+                    this.ctx.shadowBlur = 0; // Reset shadow for next strokes
+                }
+
+                // --- Animation Growth Logic ---
+                if (branch.progress < 1) {
+                    // Growth rate inversely proportional to tree complexity to keep overall time similar
+                    branch.progress += 0.02 * (11 / this.maxDepth); 
+                    if (branch.progress > 1) branch.progress = 1;
+                }
+
+                // Cascade growth to children once the parent branch is 60% grown
+                if (branch.progress > 0.6) {
+                    for (let child of branch.children) {
+                        // Start children if they haven't started
+                        if (child.progress === 0) child.progress = 0.001; 
+                        this.drawBranch(child, endX, endY, actualAngle);
+                    }
+                }
+            }
+
+            draw() {
+                // Clear background with a rich twilight gradient
+                const grad = this.ctx.createLinearGradient(0, 0, 0, this.height);
+                grad.addColorStop(0, '#020617'); // Deep slate
+                grad.addColorStop(1, '#1e1b4b'); // Deep indigo at the horizon
+                this.ctx.fillStyle = grad;
+                this.ctx.fillRect(0, 0, this.width, this.height);
+
+                // Draw a simple dark silhouette hill at the bottom
+                this.ctx.beginPath();
+                this.ctx.ellipse(this.width / 2, this.height + 60, this.width * 0.7, 120, 0, 0, Math.PI * 2);
+                this.ctx.fillStyle = '#01040f'; 
+                this.ctx.fill();
+
+                // Start rendering the tree recursively from bottom center
+                if (this.root) {
+                    // Trunk starts pointing straight up (-Math.PI / 2)
+                    this.root.progress = Math.max(0.001, this.root.progress);
+                    this.drawBranch(this.root, this.width / 2, this.height - 20, -Math.PI / 2);
+                }
+            }
+
+            animate(timestamp) {
+                this.time = timestamp;
+                this.draw();
+                requestAnimationFrame((ts) => this.animate(ts));
+            }
+        }
+
+        // Initialize and bind UI when DOM is ready
+        window.onload = () => {
+            const canvas = document.getElementById('treeCanvas');
+            const tree = new FractalTree(canvas);
+            
+            // Start the first tree and the animation loop
+            tree.plant();
+            requestAnimationFrame((ts) => tree.animate(ts));
+
+            // --- UI Event Listeners ---
+            document.getElementById('btn-grow').addEventListener('click', () => {
+                tree.maxDepth = parseInt(document.getElementById('slider-depth').value);
+                tree.plant(); // Rebuild tree data structure and restart growth progress
+            });
+
+            const windSlider = document.getElementById('slider-wind');
+            const windVal = document.getElementById('val-wind');
+            windSlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                tree.windStrength = val / 50; // Map 0-100 to 0.0-2.0 multiplier
+                
+                if (val < 15) windVal.innerText = 'Calm';
+                else if (val < 40) windVal.innerText = 'Breeze';
+                else if (val < 75) windVal.innerText = 'Windy';
+                else windVal.innerText = 'Gale';
+            });
+
+            const depthSlider = document.getElementById('slider-depth');
+            const depthVal = document.getElementById('val-depth');
+            depthSlider.addEventListener('input', (e) => {
+                depthVal.innerText = e.target.value;
+            });
+        };
+    </script>
+</body>
+</html>
